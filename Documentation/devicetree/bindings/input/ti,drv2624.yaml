@@ -1,0 +1,111 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/input/ti,drv2624.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Texas Instruments DRV2624 haptic driver
+
+maintainers:
+  - miromraz <mraz.miro@seznam.cz>
+
+description:
+  The Texas Instruments DRV2624 is a haptic driver for linear resonant
+  actuators (LRAs) and eccentric rotating mass (ERM) motors with an I2C
+  control interface, an internal RAM waveform sequencer and a real-time
+  playback (RTP) input.
+
+allOf:
+  - $ref: /schemas/input/input.yaml#
+
+properties:
+  compatible:
+    const: ti,drv2624
+
+  reg:
+    maxItems: 1
+
+  enable-gpios:
+    description: Active-high enable pin. The chip enters ultra-low-power
+      shutdown when this pin is deasserted.
+    maxItems: 1
+
+  interrupts:
+    description: Optional. The DRV2624 IRQ pin is asserted on
+      diagnostic faults and waveform-completion events.
+    maxItems: 1
+
+  vdd-supply:
+    description: Optional power supply (1.8 V to 3.6 V).
+
+  ti,actuator:
+    description: Actuator type connected to the driver.
+    enum: [lra, erm]
+    default: lra
+
+  ti,rated-voltage-reg:
+    description: |
+      Optional raw RATED_VOLT register value (0x1F). The chip's reset
+      default (0x3E) is safe for typical LRAs; only set this when the
+      board's downstream HAL uses a different value. The voltage
+      formula depends on f_LRA, playback interval, OD_CLAMP_LATCH and
+      chip revision, so the driver does not derive this from mV.
+    minimum: 1
+    maximum: 255
+
+  ti,od-clamp-reg:
+    description: |
+      Optional raw OD_CLAMP register value (0x20). Defaults to the
+      chip reset value (0x89) when omitted.
+    minimum: 1
+    maximum: 255
+
+  ti,lra-frequency-hz:
+    description: Resonant frequency of the LRA, in Hz. Ignored for ERM.
+    minimum: 50
+    maximum: 500
+    default: 205
+
+  ti,autocal-comp:
+    description: |
+      Optional per-device factory autocal compensation bytes. The
+      driver writes these three values to the AUTOCAL_COMP register
+      bank (0x21..0x23) at init time. For Pixel devices this carries
+      the values from /persist/haptics/drv2624.cal's "autocal: X Y Z"
+      line. If omitted, the chip's internal autocal default is used.
+    $ref: /schemas/types.yaml#/definitions/uint8-array
+    minItems: 3
+    maxItems: 3
+
+  ti,ol-lra-period:
+    description: |
+      Optional per-device factory-calibrated open-loop LRA period as
+      the raw 9-bit register value (~24.39 us/tick). Overrides the
+      value derived from ti,lra-frequency-hz. Carries the
+      "lra_period: NNN" line from Pixel's /persist/haptics/drv2624.cal.
+    minimum: 1
+    maximum: 511
+
+required:
+  - compatible
+  - reg
+
+additionalProperties: false
+
+examples:
+  - |
+    #include <dt-bindings/gpio/gpio.h>
+    #include <dt-bindings/interrupt-controller/irq.h>
+
+    i2c {
+        #address-cells = <1>;
+        #size-cells = <0>;
+
+        haptic@5a {
+            compatible = "ti,drv2624";
+            reg = <0x5a>;
+            enable-gpios = <&tlmm 11 GPIO_ACTIVE_HIGH>;
+            ti,actuator = "lra";
+            ti,lra-frequency-hz = <205>;
+        };
+    };
